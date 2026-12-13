@@ -1,0 +1,52 @@
+name: Generate project
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Project name
+        required: true
+      description:
+        description: Describe the project
+        required: true
+      provider:
+        description: AI provider
+        type: choice
+        options:
+          - github
+          - openai
+      model:
+        description: Model override (optional)
+        required: false
+permissions:
+  contents: read
+  models: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate project
+        env:
+          PROJECT_NAME: ${{ inputs.name }}
+          DESCRIPTION: ${{ inputs.description }}
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [[ ! "$PROJECT_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+            echo "Invalid project name" >&2
+            exit 1
+          fi
+          args=(--provider "$PROVIDER" --output "generated/$PROJECT_NAME")
+          if [[ -n "$MODEL" ]]; then args+=(--model "$MODEL"); fi
+          python -m project_tree "${args[@]}" -- "$DESCRIPTION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-project
+          path: generated/
+          if-no-files-found: error
+          include-hidden-files: true
